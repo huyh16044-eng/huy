@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <title>vợ ơi</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- PHẦN 2 (CSS) sẽ được dán vào đây -->
+    <style>
+    * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #111;
+    color: #fff;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+/* Khung game */
+.game-container {
+    position: relative;
+    width: 400px;
+    height: 600px;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 0 25px rgba(0, 0, 0, 0.9);
+    background: #000;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* HUD (điểm, tốc độ) */
+.hud {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    pointer-events: none;
+    text-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
+}
+
+/* Menu chính */
+.menu {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at top, rgba(255,255,255,0.1), rgba(0,0,0,0.95));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    text-align: center;
+    padding: 20px;
+    z-index: 10;
+}
+
+.menu.hidden {
+    display: none;
+}
+
+.menu h1 {
+    font-size: 26px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+}
+
+.menu label {
+    font-size: 14px;
+    margin-bottom: 4px;
+    display: inline-block;
+}
+
+.menu select {
+    margin-top: 4px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: none;
+    min-width: 220px;
+    font-size: 14px;
+    outline: none;
+    background: #222;
+    color: #fff;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.1);
+}
+
+.menu button {
+    padding: 9px 18px;
+    border-radius: 999px;
+    border: none;
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    cursor: pointer;
+    background: linear-gradient(135deg, #ff9500, #ff3b30);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(0, 0, 0, 0.7);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    min-width: 180px;
+}
+
+.menu button + button {
+    background: linear-gradient(135deg, #3b82f6, #06b6d4);
+}
+
+.menu button:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 0 14px rgba(255, 149, 0, 0.85);
+}
+
+.menu button:active {
+    transform: translateY(1px) scale(0.97);
+    box-shadow: none;
+}
+
+/* Nút điều khiển PC */
+.mobile-controls {
+    position: absolute;
+    bottom: 16px;
+    left: 0;
+    right: 0;
+    padding: 0 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 5;
+}
+
+.mobile-controls .btn {
+    pointer-events: auto;
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 30px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 0 10px rgba(0,0,0,0.7);
+    cursor: pointer;
+    touch-action: none;
+}
+
+.mobile-controls .vertical {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.mobile-controls .btn.small {
+    width: 60px;
+    height: 60px;
+    font-size: 22px;
+}
+
+/* Ẩn nút điều khiển trên mobile */
+@media (max-width: 768px) {
+    .mobile-controls {
+        display: none;
+    }
+}
+
+/* Tối ưu cho màn hình điện thoại */
+@media (max-width: 480px) {
+    body {
+        height: 100vh;
+    }
+    .game-container {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+    }
+}
+    </style>
+</head>
+
+<body>
+
+    <!-- ÂM THANH (chỉ chạy khi nhấn Start) -->
+    <audio id="engineSound" src="engine.mp3" loop></audio>
+    <audio id="accelerateSound" src="accelerate.mp3"></audio>
+    <audio id="countdownBeep" src="beep.mp3"></audio>
+    <audio id="winSound" src="win.mp3"></audio>
+    <audio id="loseSound" src="lose.mp3"></audio>
+
+    <div class="game-container">
+        <!-- Canvas Game -->
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+        <!-- HUD -->
+        <div class="hud">
+            <div>Điểm: <span id="score">0</span></div>
+            <div>Tốc độ: <span id="speed">0</span> km/h</div>
+        </div>
+
+        <!-- MENU CHÍNH -->
+        <div class="menu" id="menu">
+            <h1>YÊU EM NHIỀU LẮM Á</h1>
+
+            <!-- Chọn xe -->
+            <div>
+                <label>Chọn xe:</label><br>
+                <select id="carSelect">
+                    <option value="green">XE MÁY CÀY</option>
+                    <option value="red">Xe MÁY DẬP</option>
+                    <option value="blue">Xe MÁY CHẠY</option>
+                    <option value="yellow">Xe MÁY THỞ</option>
+                    <option value="mcmaralenn">XE LĂN 2.0</option>
+                </select>
+            </div>
+
+            <!-- Chọn map -->
+            <div>
+                <label>Chọn map:</label><br>
+                <select id="mapSelect">
+                    <option value="road">Đường Nhựa</option>
+                    <option value="desert">Sa Mạc</option>
+                    <option value="night">Thành Phố Ban Đêm</option>
+                    <option value="snow">Tuyết Trắng</option>
+                </select>
+            </div>
+
+            <!-- Nút chơi -->
+            <button id="startBtn">Bắt đầu chơi</button>
+
+            <!-- Nút chế độ 2v2 -->
+            <button id="race2v2Btn">Chế độ đua 2v2 (đấu BOT)</button>
+        </div>
+
+        <!-- NÚT ĐIỀU KHIỂN PC -->
+        <div class="mobile-controls" id="mobileControls">
+            <button class="btn" id="btnLeft">◀</button>
+            <button class="btn" id="btnRight">▶</button>
+
+            <div class="vertical">
+                <button class="btn small" id="btnUp">▲</button>
+                <button class="btn small" id="btnDown">▼</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- PHẦN 3 (JS) sẽ được dán vào đây -->
+    <script>
+    /* ============================
+   ÂM THANH
+============================ */
+const engineSound = document.getElementById("engineSound");
+const accelerateSound = document.getElementById("accelerateSound");
+const countdownBeep = document.getElementById("countdownBeep");
+const winSound = document.getElementById("winSound");
+const loseSound = document.getElementById("loseSound");
+
+/* ============================
+   CẤU HÌNH XE
+============================ */
+const carTypes = {
+    green:  { color: "#2ecc71", maxSpeed: 14, accel: 0.10 },
+    red:    { color: "#e74c3c", maxSpeed: 16, accel: 0.13 },
+    blue:   { color: "#3498db", maxSpeed: 18, accel: 0.11 },
+    yellow: { color: "#f1c40f", maxSpeed: 15, accel: 0.14 },
+    mcmaralenn: { color: "#ff00ff", maxSpeed: 22, accel: 0.16 }
+};
+
+/* ============================
+   CẤU HÌNH MAP
+============================ */
+const mapTypes = {
+    road:   { bg:"#444", roadColor:"#555", lineColor:"#fff", spawnRate:1200 },
+    desert: { bg:"#cfa96e", roadColor:"#b8864b", lineColor:"#fff3c4", spawnRate:1400 },
+    night:  { bg:"#0a0a1a", roadColor:"#222", lineColor:"#00d9ff", spawnRate:1000 },
+    snow:   { bg:"#e6f7ff", roadColor:"#cce6ff", lineColor:"#fff", spawnRate:1500 }
+};
+
+/* ============================
+   GAME CORE
+============================ */
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const menu = document.getElementById("menu");
+const startBtn = document.getElementById("startBtn");
+const race2v2Btn = document.getElementById("race2v2Btn");
+const carSelect = document.getElementById("carSelect");
+const mapSelect = document.getElementById("mapSelect");
+
+const scoreEl = document.getElementById("score");
+const speedEl = document.getElementById("speed");
+
+let WIDTH = canvas.width;
+let HEIGHT = canvas.height;
+
+let player = {
+    x: 0, y: 0,
+    width: 40, height: 70,
+    speed: 5, maxSpeed: 14, accel: 0.1,
+    color: "#2ecc71"
+};
+
+let player2 = {
+    x: 0, y: 0,
+    width: 40, height: 70,
+    speed: 0, maxSpeed: 14, accel: 0.1,
+    color: "#ff4444"
+};
+
+let road = {
+    laneCount: 3,
+    laneWidth: 80,
+    margin: 40,
+    offset: 0,
+    lineHeight: 40,
+    lineGap: 20
+};
+
+let obstacles = [];
+let keys = {};
+let score = 0;
+let spawnTimer = 0;
+let spawnInterval = 1200;
+let gameRunning = false;
+let lastTime = 0;
+
+let mode2v2 = false;
+let finishLine = -4000;
+let winner = null;
+
+let botActive = true;
+
+let countdown = 5;
+let raceStarted = false;
+
+/* ============================
+   XE ĐẸP
+============================ */
+function drawPlayer(p) {
+    const x = p.x, y = p.y, w = p.width, h = p.height;
+
+    // Thân xe
+    ctx.fillStyle = p.color;
+    ctx.fillRect(x, y, w, h);
+
+    // Kính trước
+    ctx.fillStyle = "rgba(200,230,255,0.9)";
+    ctx.fillRect(x + w*0.18, y + h*0.1, w*0.64, h*0.22);
+
+    // Kính sau
+    ctx.fillStyle = "rgba(180,210,235,0.8)";
+    ctx.fillRect(x + w*0.18, y + h*0.65, w*0.64, h*0.18);
+
+    // Đèn pha
+    ctx.fillStyle = "#fff8b0";
+    ctx.fillRect(x + w*0.15, y - 3, w*0.2, 5);
+    ctx.fillRect(x + w*0.65, y - 3, w*0.2, 5);
+
+    // Đèn hậu
+    ctx.fillStyle = "#ff3b30";
+    ctx.fillRect(x + w*0.15, y + h - 2, w*0.2, 4);
+    ctx.fillRect(x + w*0.65, y + h - 2, w*0.2, 4);
+
+    // Bánh xe
+    ctx.fillStyle = "#111";
+    const wheelW = w*0.18, wheelH = h*0.18;
+    ctx.fillRect(x - wheelW*0.5, y + h*0.15, wheelW, wheelH);
+    ctx.fillRect(x + w - wheelW*0.5, y + h*0.15, wheelW, wheelH);
+    ctx.fillRect(x - wheelW*0.5, y + h*0.65, wheelW, wheelH);
+    ctx.fillRect(x + w - wheelW*0.5, y + h*0.65, wheelW, wheelH);
+}
+
+/* ============================
+   OBSTACLE
+============================ */
+class Obstacle {
+    constructor(lane, y, speed, color="#e74c3c") {
+        this.width = 40;
+        this.height = 70;
+        this.lane = lane;
+        this.x = road.margin + lane * road.laneWidth + road.laneWidth/2 - this.width/2;
+        this.y = y;
+        this.speed = speed;
+        this.color = color;
+    }
+    update(delta) { this.y += delta; }
+    draw() { drawPlayer(this); }
+}
+
+/* ============================
+   RESET GAME
+============================ */
+function resetGame() {
+    obstacles = [];
+    score = 0;
+    spawnTimer = 0;
+
+    player.x = WIDTH/2 - player.width/2;
+    player.y = HEIGHT - player.height - 20;
+
+    scoreEl.textContent = 0;
+}
+
+/* ============================
+   SPAWN OBSTACLE
+============================ */
+function spawnObstacle() {
+    const lane = Math.floor(Math.random() * road.laneCount);
+    const speed = player.speed * 0.9 + Math.random() * 1.2;
+    obstacles.push(new Obstacle(lane, -100, speed));
+}
+
+/* ============================
+   COLLISION
+============================ */
+function collide(a, b) {
+    return !(
+        a.x + a.width < b.x ||
+        a.x > b.x + b.width ||
+        a.y + a.height < b.y ||
+        a.y > b.y + b.height
+    );
+}
+
+/* ============================
+   DRAW ROAD
+============================ */
+function drawRoad(map) {
+    ctx.fillStyle = map.bg;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    ctx.fillStyle = map.roadColor;
+    ctx.fillRect(road.margin, 0, road.laneWidth * road.laneCount, HEIGHT);
+
+    ctx.strokeStyle = map.lineColor;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([road.lineHeight, road.lineGap]);
+    ctx.lineDashOffset = road.offset;
+
+    for (let i = 1; i < road.laneCount; i++) {
+        let x = road.margin + i * road.laneWidth;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, HEIGHT);
+        ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    if (mode2v2) {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(road.margin, finishLine, road.laneWidth * road.laneCount, 10);
+
+        ctx.fillStyle = "#ff4444";
+        ctx.font = "20px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("FINISH", WIDTH/2, finishLine - 10);
+    }
+}
+/* ============================
+   GAME LOOP (THƯỜNG)
+============================ */
+function gameLoop(t) {
+    if (!gameRunning) return;
+
+    let dt = t - lastTime;
+    lastTime = t;
+
+    let map = mapTypes[mapSelect.value];
+
+    // Hiệu ứng đường chạy
+    road.offset += player.speed * 0.5;
+    if (road.offset > road.lineHeight + road.lineGap) road.offset = 0;
+
+    drawRoad(map);
+
+    /* ====== Điều khiển PC ====== */
+    if (keys["ArrowLeft"]) player.x -= 6;
+    if (keys["ArrowRight"]) player.x += 6;
+    applySmoothControl();
+    if (keys["ArrowUp"]) {
+        player.speed += player.accel;
+        accelerateSound.currentTime = 0;
+        accelerateSound.play();
+    } else {
+        player.speed -= 0.05;
+    }
+
+    player.speed = Math.max(4, Math.min(player.speed, player.maxSpeed));
+
+    // Giới hạn làn
+    let minX = road.margin + 5;
+    let maxX = road.margin + road.laneWidth * road.laneCount - player.width - 5;
+    player.x = Math.max(minX, Math.min(player.x, maxX));
+
+    /* ====== Obstacles ====== */
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        let o = obstacles[i];
+        o.update(player.speed);
+
+        if (o.y > HEIGHT + 100) obstacles.splice(i, 1);
+
+        o.draw();
+
+        if (collide(player, o)) return gameOver();
+    }
+
+    drawPlayer(player);
+
+    /* ====== Spawn ====== */
+    spawnTimer += dt;
+    if (spawnTimer > map.spawnRate) {
+        spawnObstacle();
+        spawnTimer = 0;
+    }
+
+    /* ====== Score ====== */
+    score += dt * (player.speed * 0.02);
+    scoreEl.textContent = Math.floor(score);
+    speedEl.textContent = Math.floor(player.speed * 15);
+
+    requestAnimationFrame(gameLoop);
+}
+
+/* ============================
+   GAME LOOP (2v2)
+============================ */
+function gameLoop2v2(t) {
+    if (!gameRunning) return;
+
+    let dt = t - lastTime;
+    lastTime = t;
+
+    let map = mapTypes[mapSelect.value];
+    drawRoad(map);
+
+    /* ====== Đếm ngược ====== */
+    if (!raceStarted) {
+        ctx.fillStyle = "#fff";
+        ctx.font = "40px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(Math.ceil(countdown), WIDTH/2, HEIGHT/2);
+
+        if (Math.ceil(countdown) !== Math.ceil(countdown + dt/1000)) {
+            countdownBeep.currentTime = 0;
+            countdownBeep.play();
+        }
+
+        countdown -= dt/1000;
+
+        drawPlayer(player);
+        drawPlayer(player2);
+
+        if (countdown <= 0) raceStarted = true;
+
+        return requestAnimationFrame(gameLoop2v2);
+    }
+
+    /* ====== Player 1 ====== */
+    if (keys["ArrowUp"]) {
+        player.speed += player.accel;
+        accelerateSound.currentTime = 0;
+        accelerateSound.play();
+    } else {
+        player.speed -= 0.05;
+    }
+
+    if (keys["ArrowLeft"]) player.x -= 6;
+    if (keys["ArrowRight"]) player.x += 6;
+    applySmoothControl();
+    player.speed = Math.max(0, Math.min(player.speed, player.maxSpeed));
+    player.y -= player.speed;
+
+    /* ====== BOT ====== */
+    if (botActive) {
+        player2.speed += player2.accel;
+
+        // BOT né lane ngẫu nhiên
+        if (Math.random() < 0.01) player2.speed -= 0.5;
+
+        player2.speed = Math.max(0, Math.min(player2.speed, player2.maxSpeed));
+    }
+
+    player2.y -= player2.speed;
+
+    /* ====== Giữ làn ====== */
+    let p1_min = road.margin + 5;
+    let p1_max = road.margin + road.laneWidth * 1 - player.width - 5;
+    player.x = Math.max(p1_min, Math.min(player.x, p1_max));
+
+    let p2_min = road.margin + road.laneWidth * 2 + 5;
+    let p2_max = road.margin + road.laneWidth * 3 - player2.width - 5;
+    player2.x = Math.max(p2_min, Math.min(player2.x, p2_max));
+
+    drawPlayer(player);
+    drawPlayer(player2);
+
+    /* ====== Kiểm tra thắng ====== */
+    if (player.y < finishLine && !winner) {
+        winner = "Người chơi 1";
+        return end2v2Race();
+    }
+    if (player2.y < finishLine && !winner) {
+        winner = "BOT";
+        return end2v2Race();
+    }
+
+    requestAnimationFrame(gameLoop2v2);
+}
+
+/* ============================
+   GAME OVER
+============================ */
+function gameOver() {
+    gameRunning = false;
+    engineSound.pause();
+    loseSound.play();
+
+    menu.classList.remove("hidden");
+    startBtn.textContent = "Chơi lại";
+    menu.querySelector("h1").textContent = "Thua rồi!";
+}
+
+/* ============================
+   END 2v2
+============================ */
+function end2v2Race() {
+    gameRunning = false;
+    engineSound.pause();
+
+    if (winner === "Người chơi 1") winSound.play();
+    else loseSound.play();
+
+    menu.classList.remove("hidden");
+    startBtn.textContent = "Chơi lại";
+    menu.querySelector("h1").textContent =
+        winner === "Người chơi 1" ? "Bạn thắng!" : "BOT thắng!";
+}
+/* ============================
+   START GAME (THƯỜNG)
+============================ */
+startBtn.onclick = () => {
+    mode2v2 = false;
+
+    let car = carTypes[carSelect.value];
+    player.color = car.color;
+    player.maxSpeed = car.maxSpeed;
+    player.accel = car.accel;
+
+    spawnInterval = mapTypes[mapSelect.value].spawnRate;
+
+    resetGame();
+    menu.classList.add("hidden");
+    gameRunning = true;
+
+    engineSound.volume = 0.4;
+    engineSound.play();
+
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+};
+
+/* ============================
+   START GAME (2v2)
+============================ */
+race2v2Btn.onclick = () => {
+    mode2v2 = true;
+
+    let car = carTypes[carSelect.value];
+    player.color = car.color;
+    player.maxSpeed = car.maxSpeed;
+    player.accel = car.accel;
+
+    player2.color = "#ff4444";
+    player2.maxSpeed = 15;
+    player2.accel = 0.08;
+    player2.speed = 0;
+
+    resetGame();
+
+    player.x = road.margin + road.laneWidth * 0.5 - player.width/2;
+    player2.x = road.margin + road.laneWidth * 2.5 - player2.width/2;
+    player2.y = player.y;
+
+    winner = null;
+    countdown = 5;
+    raceStarted = false;
+
+    menu.classList.add("hidden");
+    gameRunning = true;
+
+    engineSound.volume = 0.4;
+    engineSound.play();
+
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop2v2);
+};
+
+/* ============================
+   KEYBOARD
+============================ */
+window.onkeydown = e => keys[e.key] = true;
+window.onkeyup = e => keys[e.key] = false;
+
+/* ============================
+   MOBILE CONTROL – SMOOTH VERSION
+   Trái 25% – Giữa 50% – Phải 25%
+   Rẽ mượt, không giật
+============================ */
+
+let smoothLeft = 0;
+let smoothRight = 0;
+let smoothUp = 0;
+
+canvas.addEventListener("touchstart", smoothTouch);
+canvas.addEventListener("touchmove", smoothTouch);
+canvas.addEventListener("touchend", () => {
+    smoothLeft = 0;
+    smoothRight = 0;
+    smoothUp = 0;
+});
+
+function smoothTouch(e) {
+    e.preventDefault();
+    const x = e.touches[0].clientX;
+    const screenW = window.innerWidth;
+
+    const leftZone = screenW * 0.25;
+    const rightZone = screenW * 0.75;
+
+    // Reset
+    smoothLeft = 0;
+    smoothRight = 0;
+    smoothUp = 0;
+
+    if (x < leftZone) {
+        smoothLeft = 1;
+    } else if (x > rightZone) {
+        smoothRight = 1;
+    } else {
+        smoothUp = 1;
+    }
+}
+
+/* ============================
+   APPLY SMOOTH STEERING
+============================ */
+function applySmoothControl() {
+    // Rẽ trái mượt
+    if (smoothLeft > 0) {
+        player.x -= 3.5; // tốc độ rẽ mềm
+    }
+
+    // Rẽ phải mượt
+    if (smoothRight > 0) {
+        player.x += 3.5;
+    }
+
+    // Tăng tốc mượt
+    if (smoothUp > 0) {
+        player.speed += player.accel * 0.9;
+        accelerateSound.currentTime = 0;
+        accelerateSound.play();
+    }
+}
+/* ============================
+   NÚT PC (GIỮ LẠI)
+============================ */
+function holdButton(btnId, onPress, onRelease) {
+    const btn = document.getElementById(btnId);
+
+    btn.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        onPress();
+    });
+
+    btn.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        onRelease();
+    });
+
+    btn.addEventListener("mousedown", onPress);
+    btn.addEventListener("mouseup", onRelease);
+}
+
+holdButton("btnLeft",
+    () => keys["ArrowLeft"] = true,
+    () => keys["ArrowLeft"] = false
+);
+
+holdButton("btnRight",
+    () => keys["ArrowRight"] = true,
+    () => keys["ArrowRight"] = false
+);
+
+holdButton("btnUp",
+    () => keys["ArrowUp"] = true,
+    () => keys["ArrowUp"] = false
+);
+
+holdButton("btnDown",
+    () => keys["ArrowDown"] = true,
+    () => keys["ArrowDown"] = false
+);
+
+/* ============================
+   PC MOUSE SUPPORT
+============================ */
+canvas.addEventListener("mousedown", (e) => {
+    const x = e.clientX;
+    const screenW = window.innerWidth;
+
+    const leftZone = screenW * 0.25;
+    const rightZone = screenW * 0.75;
+
+    keys["ArrowLeft"] = false;
+    keys["ArrowRight"] = false;
+    keys["ArrowUp"] = false;
+
+    if (x < leftZone) {
+        keys["ArrowLeft"] = true;
+    } else if (x > rightZone) {
+        keys["ArrowRight"] = true;
+    } else {
+        keys["ArrowUp"] = true;
+    }
+});
+
+canvas.addEventListener("mouseup", () => {
+    keys["ArrowLeft"] = false;
+    keys["ArrowRight"] = false;
+    keys["ArrowUp"] = false;
+});
+
+/* ============================
+   DONE — GAME READY
+============================ */
+console.log("Game loaded successfully!");
+    </script>
+</body>
+</html>
